@@ -215,9 +215,14 @@
     </div>
   </div>
 
+  <!-- Tasks added via the Claude chat get appended to this array and republished.
+       The app merges any new entries into local storage on next load. -->
+  <script id="seed-tasks" type="application/json">[{"id":"chat-demo-1","text":"Testa: be Claude lägga till en uppgift i chatten","done":false}]</script>
+
 <script>
 (function () {
   const STORAGE_KEY = "tasks.v1";
+  const SEEN_SEED_KEY = "tasks.seenSeedIds.v1";
   let tasks = load();
   let filter = "all";
 
@@ -248,6 +253,45 @@
 
   function uid() {
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  function loadSeedTasks() {
+    try {
+      const el = document.getElementById("seed-tasks");
+      return el ? JSON.parse(el.textContent) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function loadSeenSeedIds() {
+    try {
+      const raw = localStorage.getItem(SEEN_SEED_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveSeenSeedIds(ids) {
+    try {
+      localStorage.setItem(SEEN_SEED_KEY, JSON.stringify(ids));
+    } catch (e) {
+      // ignore storage errors
+    }
+  }
+
+  function mergeSeedTasks() {
+    const seed = loadSeedTasks();
+    const seen = new Set(loadSeenSeedIds());
+    const newOnes = seed.filter((t) => !seen.has(t.id));
+    if (newOnes.length === 0) return;
+    newOnes.forEach((t) => seen.add(t.id));
+    tasks = newOnes
+      .map((t) => ({ id: t.id, text: t.text, done: !!t.done }))
+      .concat(tasks);
+    saveSeenSeedIds(Array.from(seen));
+    save();
   }
 
   function render() {
@@ -332,6 +376,7 @@
     });
   });
 
+  mergeSeedTasks();
   render();
 })();
 </script>
